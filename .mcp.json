@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "skills": {
+      "type": "http",
+      "url": "https://mcp.jamesward.com/"
+    },
+    "blood-skill": {
+      "type": "http",
+      "url": "https://ghskills.jamesward.dev/anomalyco/blood/v0.0.28"
+    }
+  }
+}

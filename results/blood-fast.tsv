@@ -1,0 +1,5 @@
+server	method	load	rps	avg_us	p99_us	errors	server_cpu_pct	rss_mb
+blood-fast	GET	-t4 -c100	455505	203.56	762.00	0	447	4.0
+blood-fast	POST	-t4 -c100	417142	224.16	842.00	0	457	4.0
+blood-fast	GET	-t8 -c400	542835	724.14	3750	0	565	4.2
+blood-fast	POST	-t8 -c400	545925	715.61	3230	0	581	4.2

@@ -1,0 +1,37 @@
+namespace bench
+
+@derive(std.Json)
+pub struct PingRequest {
+    message: str,
+}
+
+@derive(std.Json)
+pub struct PingResponse {
+    message: str,
+    status: str,
+}
+
+@derive(http.Api)
+pub service Bench {
+    @http.get(path: "/ping")
+    fn ping_get() -> PingResponse
+
+    @http.post(path: "/ping")
+    fn ping_post(body: PingRequest) -> PingResponse
+}
+
+pub layer Bench.Live: Bench {
+    fn ping_get() -> PingResponse {
+        PingResponse { message: "hello", status: "ok" }
+    }
+
+    fn ping_post(body: PingRequest) -> PingResponse {
+        PingResponse { message: body.message.clone(), status: "ok" }
+    }
+}
+
+pub fn main() needs { std.sys.Poll, std.sys.Clock, std.sys.Net } fails { std.sys.IoError, http.RouteConflict } {
+    provide { Bench.Live, Bench.Http.App } {
+        http.serve(8081)?
+    }
+}

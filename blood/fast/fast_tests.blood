@@ -1,0 +1,43 @@
+namespace fast
+
+/// Sends one request on a new connection and reads until the server closes it.
+priv fn exchange(port: u16, request: str) -> str needs { std.sys.Net } fails { std.sys.IoError } {
+    let cli: std.os.Fd = std.sys.Net.connect(std.sys.SocketAddr.v4(std.sys.Ipv4Addr.from_bits(http.LOOPBACK), port), .None)?
+    defer { std.sys.Net.close(move cli) ?? () }
+    std.sys.Net.send(cli, std.bytes.of_str(request))?
+    let rx = std.bytes.Bytes.new()
+    loop {
+        if std.sys.Net.recv_upto(cli, mut rx, 4096)? == 0 { break }
+    }
+    rx.into_str_lossy()
+}
+
+test "two reactors on one listener answer GET and POST /ping like bench.main" {
+    provide { std.sys.Net.Live, std.sys.Poll.Live, std.sys.Clock.Live, std.tasks.Tasks = std.tasks.PoolTasks } {
+        let addr = std.sys.SocketAddr.v4(std.sys.Ipv4Addr.from_bits(http.LOOPBACK), 0)
+        let listener: std.os.Fd = std.sys.Net.listen(addr, std.sys.ListenOptions {})?
+        defer { std.sys.Net.close_quiet(move listener) }
+        let port: u16 = std.sys.Net.local_port(listener)?
+        let raw: i32 = listener.borrow().raw_fd()
+        let stop: std.sync.Atomic<bool> = std.sync.Atomic.new<bool>(false)
+        let got_get: str = ""
+        let got_post: str = ""
+        scope {
+            let client: std.tasks.Task<(str, str), std.sys.IoError> = fork {
+                defer std.sync.Atomic.store(stop, true, std.sync.Ordering.Release)
+                let g: str = exchange(port, "GET /ping HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n")?
+                let body: str = "{\"message\":\"hi there\"}"
+                let p: str = exchange(port, "POST /ping HTTP/1.1\r\nHost: x\r\nConnection: close\r\nContent-Type: application/json\r\nContent-Length: ${body.len()}\r\n\r\n${body}")?
+                (g, p)
+            }
+            let served: Option<()> = try serve_reactors(raw, 2, .Some(5), stop)
+            let answers: Result<(str, str), std.sys.IoError> = std.tasks.Task.join<(str, str), std.sys.IoError>(move client)
+            assert served.is_some()
+            let (g, p) = answers?
+            got_get = g
+            got_post = p
+        }
+        assert got_get.starts_with("HTTP/1.1 200 OK\r\n") && got_get.ends_with("{\"message\":\"hello\",\"status\":\"ok\"}")
+        assert got_post.starts_with("HTTP/1.1 200 OK\r\n") && got_post.ends_with("{\"message\":\"hi there\",\"status\":\"ok\"}")
+    }
+}

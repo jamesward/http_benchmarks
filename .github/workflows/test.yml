@@ -1,0 +1,51 @@
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  blood:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: blood
+    steps:
+      - uses: actions/checkout@v7
+
+      # Blood compiles through Clang and links with lld.
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends clang lld
+
+      # Installs the toolchain blood/workspace.blood pins (`toolchain:`).
+      - uses: anomalyco/blood/.github/actions/setup-blood@v0.0.28
+
+      - uses: jamesward/better-cache-action@v1
+        with:
+          working-directory: blood
+
+      - run: blood --version
+      - run: blood pkg fetch
+      - run: blood check
+      - run: blood lint
+      - run: blood test
+      - run: blood build bench.main --release -o bin/orig
+      - run: blood build fast.main --release -o bin/fast
+
+  go:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: go/orig
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go/orig/go.mod
+          cache: false
+      - run: go vet ./...
+      - run: go build -o bin/orig .

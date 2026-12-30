@@ -1,0 +1,6 @@
+/// The workspace's own program: `bench.main`, the server as first written (`orig/`). `fast`
+/// depends on `bench`, so without this `bench.main` isn't a program root.
+Package {
+    name: "http-benchmarks"
+    entry: "bench.main"
+}

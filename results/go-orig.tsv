@@ -1,0 +1,5 @@
+server	method	load	rps	avg_us	p99_us	errors	server_cpu_pct	rss_mb
+go-orig	GET	-t4 -c100	169612	717.64	3140	0	664	18.5
+go-orig	POST	-t4 -c100	140734	890	4210	0	661	18.3
+go-orig	GET	-t8 -c400	169149	2640	10550	0	675	26.4
+go-orig	POST	-t8 -c400	148653	3060	13230	0	682	26.4

@@ -1,0 +1,5 @@
+server	method	load	rps	avg_us	p99_us	errors	server_cpu_pct	rss_mb
+blood-orig	GET	-t4 -c100	232791	438.18	1230	0	65	2.7
+blood-orig	POST	-t4 -c100	229839	443.25	1230	0	65	2.7
+blood-orig	GET	-t8 -c400	225201	1900	3840	0	65	2.9
+blood-orig	POST	-t8 -c400	228977	1860	3270	0	66	2.9

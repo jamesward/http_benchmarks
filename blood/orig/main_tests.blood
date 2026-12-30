@@ -1,0 +1,29 @@
+namespace bench
+
+test "GET /ping answers hello" {
+    provide { Bench.Live, Bench.Http.App, http.Exchange.FromApp } {
+        let srv: http.TestServer = http.TestServer.new()?
+        let res = srv.get("/ping")
+        assert res.status == 200u16
+        let body: PingResponse = res.json()?
+        assert body.message == "hello" && body.status == "ok"
+    }
+}
+
+test "POST /ping echoes the message" {
+    provide { Bench.Live, Bench.Http.App, http.Exchange.FromApp } {
+        let srv: http.TestServer = http.TestServer.new()?
+        let res = srv.call(http.TestReq.post("/ping").json(PingRequest { message: "hi there" }))
+        assert res.status == 200u16
+        let body: PingResponse = res.json()?
+        assert body.message == "hi there" && body.status == "ok"
+    }
+}
+
+test "POST /ping without a valid body is a client error" {
+    provide { Bench.Live, Bench.Http.App, http.Exchange.FromApp } {
+        let srv: http.TestServer = http.TestServer.new()?
+        let res = srv.call(http.TestReq.post("/ping").body_json("{}"))
+        assert res.status >= 400u16 && res.status < 500u16
+    }
+}

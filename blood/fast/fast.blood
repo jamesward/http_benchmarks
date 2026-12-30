@@ -1,0 +1,64 @@
+namespace fast
+
+/// How many reactors [[main]] runs: `BENCH_REACTORS`, else 4.
+priv fn reactor_count() -> u64 needs { std.sys.Env } {
+    match std.sys.Env.var_non_empty("BENCH_REACTORS") {
+        .Some(v) => std.text.parse_u64(v) ?? 4,
+        .None => 4,
+    }
+}
+
+/// Serves [[bench.Bench]] on `listener` (a raw descriptor that stays the caller's) with `reactors`
+/// threads, each running its own `http.serve_on` reactor: io_uring where the kernel offers it,
+/// else epoll. They share the one listener, and the kernel hands each new connection to one of
+/// them. Every reactor stops once `stop` is set (checked each `tick_ms`); the first failure is
+/// returned after all have stopped.
+pub fn serve_reactors(listener: i32, reactors: u64, tick_ms: Option<u64>, stop: std.sync.Atomic<bool>) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.tasks.Tasks } fails { std.sys.IoError, http.RouteConflict } {
+    let results: Vec<Option<ReactorError>> = std.tasks.run_workers(std.num.max(1, reactors)) { _ => run_reactor(listener, tick_ms, stop) }
+    first_failure(move results)?
+}
+
+priv fn first_failure(move results: Vec<Option<ReactorError>>) fails { std.sys.IoError, http.RouteConflict } {
+    for r in move results {
+        match move r {
+            .Some(ReactorError.Io(e)) => fail e,
+            .Some(ReactorError.Routes(e)) => fail e,
+            .None => {},
+        }
+    }
+}
+
+priv enum ReactorError {
+    Io(std.sys.IoError),
+    Routes(http.RouteConflict),
+}
+
+/// One reactor thread: [[bench.Bench]]'s derived `App` on `http.serve_on`.
+priv fn run_reactor(raw: i32, tick_ms: Option<u64>, stop: std.sync.Atomic<bool>) -> Option<ReactorError> needs { std.sys.Net, std.sys.Poll, std.sys.Clock } {
+    let listener: std.os.Fd = std.os.from_raw(raw)
+    let options = http.ServeOptions { tick_ms }
+    let ended: Option<ReactorError> = provide { bench.Bench.Live, bench.Bench.Http.App } {
+        try {
+            http.serve_on(listener, options) { _ms =>
+                if std.sync.Atomic.load(stop, std.sync.Ordering.Acquire) { http.TickAction.Stop } else { http.TickAction.Continue }
+            }?
+            .None
+        } catch {
+            std.sys.IoError { kind, path } => .Some(ReactorError.Io(std.sys.IoError { kind, path })),
+            e => .Some(ReactorError.Routes(e)),
+        }
+    }
+    // The listener is shared: it's closed once, by whoever opened it.
+    let _ = std.os.into_raw(move listener)
+    ended
+}
+
+/// [[bench.main]]'s server on `BENCH_REACTORS` reactors sharing one listener on port 8081.
+pub fn main() needs { std.sys.Poll, std.sys.Clock, std.sys.Net, std.sys.Env } fails { std.sys.IoError, http.RouteConflict } {
+    let stop: std.sync.Atomic<bool> = std.sync.Atomic.new<bool>(false)
+    let listener: std.os.Fd = http.listen_on(http.ANY_ADDR, 8081)?
+    defer { std.sys.Net.close_quiet(move listener) }
+    provide { std.tasks.Tasks = std.tasks.PoolTasks } {
+        serve_reactors(listener.borrow().raw_fd(), reactor_count(), .None, stop)?
+    }
+}
