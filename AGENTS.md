@@ -33,5 +33,5 @@ Follow the `zen-of-projects` Skill (its "Blood Projects" section for `blood/`). 
 ## Exceptions
 
 - `fast.reactor_count` defaults to 4 rather than the CPU count: `std.os.cpu_count` needs `std.os.Libc`, which needs the package to declare `ffi`.
-- The Blood workspace is in `blood/`, not the repository root, so CI's Blood job runs there, with `workdir: blood` for setup-blood and `working-directory: blood` for better-cache-action.
+- The Blood workspace is in `blood/`, not the repository root, so CI's Blood job runs there, with `working-directory: blood` for setup-blood and better-cache-action.
 - `go/orig` has no tests: it's kept as first written, for comparison.

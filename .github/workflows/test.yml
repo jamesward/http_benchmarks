@@ -23,7 +23,7 @@ jobs:
       # Installs the toolchain blood/workspace.blood pins (`toolchain:`).
       - uses: anomalyco/blood/.github/actions/setup-blood@v0.0.28
         with:
-          workdir: blood
+          working-directory: blood
 
       - uses: jamesward/better-cache-action@v1
         with:
